@@ -1,27 +1,52 @@
-# Logs
-logs
+# ===== Claude Code =====
+# 個人用の設定・メモと、サブエージェント用の git worktree。
+# 共有する設定（.claude/settings.json・rules・skills・agents・hooks）は追跡対象のまま残す。
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+
+# ===== 機密情報 =====
+# 値はコミットせず、サンプルだけを .env.example としてコミットする。
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ===== ログ・一時ファイル =====
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+*.tmp
+*.swp
+*~
 
-node_modules
-dist
-dist-ssr
-*.local
+# ===== OS が自動生成するファイル =====
+.DS_Store
+Thumbs.db
+desktop.ini
 
-# Editor directories and files
+# ===== エディタ・IDE =====
+# 共有したい推奨拡張機能・設定だけは追跡する。
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+!.vscode/settings.json
+.idea/
+*.iml
+
+# ===== プロジェクト固有 =====
+# npm・Vite の生成物
+node_modules/
+dist/
+dist-ssr/
+*.local
+npm-debug.log*
+
+# Rust（src-tauri/target/ は src-tauri/.gitignore で除外している）
+
+# Visual Studio
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
-*.sw?
 
 # Android 署名鍵（絶対にコミットしない）
 *.jks
