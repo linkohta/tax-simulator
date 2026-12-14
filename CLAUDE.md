@@ -1,6 +1,17 @@
 # CLAUDE.md
 
+このファイルは、このリポジトリで作業する Claude Code (claude.ai/code) 向けのガイダンスです。
+機能一覧・使い方・計算の前提は README.md を正とし、ここには「コードを触るときに知っておくこと」だけを書く。
+
+どのプロジェクトにも共通するルールは `.claude/rules/` に分けてあり（ClaudeProjectTemplate から取り込み）、セッション開始時に自動で読み込まれる。
+このファイルには **このプロジェクト固有の情報** だけを書く。
+
+## プロジェクト概要
+
 所得税・住民税シミュレーター。令和8年（2026年）分の所得税と、その所得にかかる令和9年度の住民税を試算するアプリ（デスクトップと Android）。税制は2026年10月時点のもの。
+
+- 対象: Windows などのデスクトップと Android（パッケージ名 `io.github.masterlink.taxsimulator`）
+- デフォルトブランチは `master`
 
 ## 技術スタック
 
@@ -13,32 +24,24 @@
 ## コマンド
 
 ```bash
+npm install                       # 依存関係のインストール
 npm run app:dev                   # アプリ起動（Vite + Rust）。npm run dev は Vite のみで計算できない
-cd src-tauri && cargo test --lib  # 計算エンジンのテスト
-cd src-tauri && cargo clippy --all-targets -- -D warnings  # lint（CI でも実行）
-cd src-tauri && cargo fmt         # 整形（1行120字まで。設定は src-tauri/rustfmt.toml、CI は cargo fmt --check）
-npx tsc --noEmit                  # フロントの型チェック
-npm run build                     # フロントのビルド
+npm run build                     # フロントの型チェックとビルド（tsc && vite build）
 npm run tauri android dev         # Android 実機・エミュレータで起動
 npm run tauri android build -- --aab  # Google Play 用 AAB
+
+# コミット前に通すチェック（CI の test ジョブと同じ）
+cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --lib && cd ..
+npx tsc --noEmit
+
+cd src-tauri && cargo fmt         # 整形（1行120字まで。設定は src-tauri/rustfmt.toml）
 ```
 
-変更後は少なくとも `cargo fmt`、`cargo test --lib`、`cargo clippy --all-targets -- -D warnings`、`npx tsc --noEmit` を通すこと（CI でも同じものを回している）。
+- CI（`.github/workflows/ci.yml`）は PR と `master` への push ごとに、Claude Code の設定の検査（`claude-config`）、フロントのビルドと Rust の fmt・clippy・テスト（`test`）、依存の脆弱性（`audit`: `npm audit`・`cargo audit`。週1回の定期実行も）を実行する。
+- `cargo build` / `cargo test` で warning を出さない（CI では `RUSTFLAGS=-D warnings`）。
+- **バージョンの記載箇所**（`/release` で書き換える）: `package.json`、`package-lock.json`、`src-tauri/Cargo.toml`・`Cargo.lock`、`src-tauri/tauri.conf.json`。Android の versionName・versionCode は `tauri.conf.json` の `version` から決まる（例: `0.1.0` → versionCode 1000）ため、Google Play に上げ直すたびに上げる。
 
-## 機能
-
-- 雑所得：公的年金等（公的年金等控除、給与との所得金額調整控除）と副業（収入 − 必要経費）
-- 給与所得（所得金額調整控除を含む）と上場株式等の配当・譲渡損益（申告不要／総合課税／申告分離、損益通算、繰越控除）
-- 社会保険料：月額給与と賞与からの概算（協会けんぽ都道府県別料率・介護・子ども子育て支援金・厚生年金・雇用保険）、または手入力
-- 所得控除：人的控除（配偶者・扶養・特定親族・障害者・寡婦/ひとり親・勤労学生）、社会保険料、iDeCo等、生命保険料（新旧・介護医療・個人年金）、地震保険料、医療費／セルフメディケーション、寄附金
-- 株式の課税方式の比較（配当の3方式 × 源泉徴収ありの特定口座を申告するか）と、口座ごとの譲渡損益
-- 税額控除：配当控除（投資信託の区分を含む）、外国税額控除、住宅借入金等特別控除、住民税の調整控除・寄附金税額控除（基本分・特例分・申告特例分）
-- 控除ごとの節税額の表示（iDeCo等、生命保険料、地震保険料、医療費、住宅ローン、その他の寄附金）
-- 年収別の手取りグラフ（給与収入を変えたときの手取り・社会保険料・所得税・住民税の積み上げ）
-- ふるさと納税の上限額の探索（自己負担2,000円以内の最大寄附額を二分探索）
-- 入力シナリオの JSON 保存・読込、入力の自動保存と起動時の復元（アプリのデータフォルダの `draft.json`）
-
-## ディレクトリ構成
+## 構成と責務
 
 ```
 src-tauri/src/
@@ -65,20 +68,23 @@ src/
   components/
     Fields.tsx        入力部品（MoneyInput など）
     InputForm.tsx     入力フォーム
+    sections/         入力フォームのうち分けたセクション（株式・雑所得・住宅ローン）
+    ResultPanel.tsx   結果表示
+    IncomeChart.tsx   年収別の手取りグラフ（Recharts。別チャンクに分けて遅延読み込みする）
 src-tauri/gen/android/  Android プロジェクト（手を加えているので `tauri android init` で再生成しない）
   app/build.gradle.kts  リリース署名（keystore.properties があるときだけ）
   app/src/main/java/.../MainActivity.kt  システムバー・キーボードの余白処理
-    ResultPanel.tsx   結果表示
 ```
 
-## 設計の原則
+### 設計の原則
 
 - **計算はすべて Rust で行う。** フロントに税の計算ロジックを書かない（表示用の合計など自明なものは除く）。
 - **フロントは入力を集め、`calculate` コマンドを呼び、結果を表示するだけ。** 入力が変わるたびに全体を再計算する（デバウンス 120ms）。
 - **制度の数値は `params/` にだけ置く。** 計算コードに金額や率をじかに書かない。
 - **所得税と住民税の違いは `Kind`（`IncomeTax` / `Resident`）で切り替える。** 同じ処理を税ごとに複製しない。
+- 入力は変更のたびにアプリのデータフォルダの `draft.json` に自動保存し、起動時に復元する。
 
-## コードのルール
+## プロジェクト固有のルール
 
 ### 金額・率・端数
 
@@ -97,6 +103,8 @@ src-tauri/gen/android/  Android プロジェクト（手を加えているので
 - 新しい値には、根拠（法令の条文・通達・公表資料）と適用年をドキュメントコメントで書く。
 - 区分ごとに変わる値は表（スライスや構造体の配列）で持ち、`if` の連鎖で書かない。
 - 期間限定の特例（例：基礎控除の特例加算は令和8・9年分のみ）は、そうとわかるコメントを付ける。
+- マジックナンバー禁止。1回しか使わない値でも `params/` に名前付きで置く。
+- 年度に依存する値と制度の構造（計算式）を混ぜない。将来は年度ごとのパラメータセットに切り替えられるようにしておく。
 
 ### Rust
 
@@ -106,7 +114,10 @@ src-tauri/gen/android/  Android プロジェクト（手を加えているので
 - 計算関数は副作用のない純粋関数にする（I/O は `lib.rs` のコマンドだけ）。
 - ファイルの読み書きは `std::fs` ではなく `tauri_plugin_fs::FsExt`（`app.fs()`）で行う。Android のファイル選択画面は `content://` URI を返すため。フォルダの作成だけは API がないので `std::fs` を使う（アプリのデータフォルダに限る）。
 - 警告は `warnings: Vec<String>` に日本語で追加する。panic で済ませない。
-- `cargo build` / `cargo test` で warning を出さない。
+- **`compute()`（`tax/mod.rs`）にこれ以上処理を足さない。** 新しい計算は独立した関数かモジュールに書き、`compute()` からは呼ぶだけにする。
+- 1関数はおおむね80行以内、1ファイルはおおむね500行以内を目安にする（`.claude/rules/coding.md` の目安より緩いのは、税の計算は分けると条文との対応が追いにくくなるため）。超えそうなら先に分割する。
+- 所得税と住民税で共通の処理は、`Kind` を引数に取る1つの関数にする。
+- 新しい控除・税額控除は「入力 → 控除額」の純粋関数として書き、`DeductionItem` に変換するのは呼び出し側で行う。
 
 ### セキュリティ
 
@@ -114,6 +125,7 @@ src-tauri/gen/android/  Android プロジェクト（手を加えているので
 - `capabilities/default.json` には画面が実際に呼ぶ権限だけを入れる（現在は `core:default` のみ）。プラグインの権限を足す前に、Rust のコマンドで済ませられないか考える。
 - `tauri.conf.json` の CSP を `null` に戻さない。`'unsafe-inline'`・`'unsafe-eval'`・外部オリジンを足さない。CSP は本番ビルドにだけ効く（`npm run tauri dev` の dev サーバーには付かない）ので、変えたら `npm run tauri build -- --debug` で確かめる。
 - npm の依存を足す・上げるときは `npm audit` を、Rust の依存では `cargo audit` を通す。公開から日の浅い版は避ける。
+- Android の署名鍵（`*.jks`・`*.keystore`・`keystore.properties`）はコミットしない。
 
 ### TypeScript / React
 
@@ -131,7 +143,7 @@ src-tauri/gen/android/  Android プロジェクト（手を加えているので
 - 区分の境界値（例：給与収入 1,360,000 円と 1,370,000 円）を必ずテストする。
 - 小さな関数の単体テストは、その関数と同じファイルの `#[cfg(test)] mod tests` に置く。
 
-## 税制改正への対応手順
+### 税制改正への対応手順
 
 1. 一次情報（国税庁・財務省・総務省・e-Gov法令・協会けんぽ・厚労省）で確認する。推測で値を埋めない。
 2. `params/` を更新する（根拠と適用年をコメントに書く）。
@@ -139,44 +151,30 @@ src-tauri/gen/android/  Android プロジェクト（手を加えているので
 4. テストの期待値を更新し、新しい境界値のテストを追加する。
 5. `README.md` の「反映している主な制度」と、画面ヘッダーの対象年度の表記を更新する。
 
-## リファクタリングを見据えたルール
+### 計算の前提と簡略化
 
-### 新しいコードを書くとき
+前提と簡略化の一覧は README.md の「簡略化していること」を正とする。計算の前提を変えたら、同じ PR で README を更新する。コードを読むうえで特に効いてくるものは次のとおり。
 
-- **`compute()`（`tax/mod.rs`）にこれ以上処理を足さない。** 新しい計算は独立した関数かモジュールに書き、`compute()` からは呼ぶだけにする。
-- 1関数はおおむね80行以内、1ファイルはおおむね500行以内を目安にする。超えそうなら先に分割する。
-- 所得税と住民税で共通の処理は、`Kind` を引数に取る1つの関数にする。
-- 新しい控除・税額控除は「入力 → 控除額」の純粋関数として書き、`DeductionItem` に変換するのは呼び出し側で行う。
-- マジックナンバー禁止。1回しか使わない値でも `params/` に名前付きで置く。
-- 年度に依存する値と制度の構造（計算式）を混ぜない。将来は年度ごとのパラメータセットに切り替えられるようにしておく。
+- 保存ファイルの旧形式（`stocks.capitalGain` / `declareCapitalGain`）は `TaxInput::normalized()` で口座1つに移す。
+- ミニマム税（極めて高い所得への負担の適正化措置）は計算せず、警告だけ出す。
+- 雑所得は金額によらず所得税にも含める（給与以外の所得20万円以下の申告不要は、警告で知らせるだけ）。
 
-### 既知のリファクタリング候補
+### リファクタリング
 
-着手するときは、テストが通る状態を保ちながら1項目ずつ進める。
+- リファクタリングでは計算結果を1円も変えない。
+- 着手前に、対象部分の境界値テストが揃っているか確認し、足りなければ先に追加する。
+- 公開 API（Tauri コマンド名、`TaxInput` / `TaxResult` の JSON 形式）を変えると保存ファイルの互換性が壊れる。変える場合はリネームではなく、`#[serde(alias = ...)]` などで古い形式も読めるようにする。
+- 既知のリファクタリング候補（着手するときは、テストが通る状態を保ちながら1項目ずつ進める）:
 
 | 対象 | 現状 | 目標 |
 |---|---|---|
 | `tax/mod.rs` の `compute()` | 約400行で、所得・株式・所得税・住民税の計算が一体になっている | `income.rs`（給与・株式）、`income_tax.rs`、`resident_tax.rs` に分け、`compute()` は組み立てるだけにする |
 | 年度パラメータ | `params/` の定数がグローバル | `struct TaxYearParams` にまとめ、計算に引数で渡す（複数年度に対応しやすくする） |
 | 型の同期 | `types.ts` を手作業で同期している | `ts-rs` や `specta` で Rust から TS 型を生成する |
-| `InputForm.tsx` | 全セクションが1ファイル（約500行） | セクションごとのコンポーネント（`components/sections/*.tsx`）に分ける |
+| `InputForm.tsx` | 一部のセクションは `components/sections/` に分けたが、残りは1ファイル（約480行） | 残りのセクションも `components/sections/*.tsx` に分ける |
 | ふるさと納税の上限探索 | `compute()` を二分探索で約20回呼ぶ | 寄附に依存しない部分を前計算して再利用する（速度が問題になってから着手） |
 
-### リファクタリングの進め方
+## 未確定事項
 
-- 動作を変えるコミットと構造を変えるコミットを分ける。リファクタリングでは計算結果を1円も変えない。
-- 着手前に、対象部分の境界値テストが揃っているか確認し、足りなければ先に追加する。
-- 公開 API（Tauri コマンド名、`TaxInput` / `TaxResult` の JSON 形式）を変えると保存ファイルの互換性が壊れる。変える場合はリネームではなく、`#[serde(alias = ...)]` などで古い形式も読めるようにする。
-
-## 前提と簡略化（変更するときは README も更新する）
-
-- 住民税は標準の税率（市6%・県4%）。指定都市の配分や超過課税は扱わない。
-- 住民税の非課税判定は1級地の基準。
-- 社会保険料の概算は、年間を通して同じ標準報酬月額と令和8年度の料率で計算する。
-- 配当控除は入力された区分（剰余金の配当等・証券投資信託・外貨建等証券投資信託）の率で計算する。
-- 株式の譲渡損益は口座ごと。源泉徴収ありの特定口座に受け入れた配当等は、申告しない場合に口座内で譲渡損失と通算する。配当の課税方式は全口座で共通。
-- 外国税額控除は当年分のみ（繰越は扱わない）。
-- 保存ファイルの旧形式（`stocks.capitalGain` / `declareCapitalGain`）は `TaxInput::normalized()` で口座1つに移す。
-- ミニマム税（極めて高い所得への負担の適正化措置）は計算せず、警告だけ出す。
-- 給与以外の所得は雑所得（公的年金等・副業）まで。事業所得・不動産所得・一時所得・退職所得は扱わない。
-- 雑所得は金額によらず所得税にも含める（給与以外の所得20万円以下の申告不要は、警告で知らせるだけ）。
+- フロント（TypeScript）には lint・フォーマッタ・テストが無い。`.claude/rules/testing.md` の対象になる判定は Rust 側に集めているが、フロントに ESLint・Prettier を入れるかは未定。
+- ClaudeProjectTemplate から取り込んだ PowerShell ツール向けのフック（`.claude/settings.json` の `"if": "PowerShell(git commit *)"` 等）が Claude Code 上で実際に発火するかは未確認。フックのスクリプト自体は CI の `claude-config` で検査している。
