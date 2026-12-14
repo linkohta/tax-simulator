@@ -37,7 +37,7 @@ npx tsc --noEmit
 cd src-tauri && cargo fmt         # 整形（1行120字まで。設定は src-tauri/rustfmt.toml）
 ```
 
-- CI（`.github/workflows/ci.yml`）は PR と `master` への push ごとに、Claude Code の設定の検査（`claude-config`）、フロントのビルドと Rust の fmt・clippy・テスト（`test`）、依存の脆弱性（`audit`: `npm audit`・`cargo audit`。週1回の定期実行も）を実行する。
+- CI は PR と `master` への push ごとに、Claude Code の設定の検査（`.github/workflows/claude-config.yml` の `claude-config`。テンプレートの管理ファイルなので書き換えない）と、フロントのビルドと Rust の fmt・clippy・テスト（`ci.yml` の `test`）、依存の脆弱性（`ci.yml` の `audit`: `npm audit`・`cargo audit`。週1回の定期実行も）を実行する。
 - `cargo build` / `cargo test` で warning を出さない（CI では `RUSTFLAGS=-D warnings`）。
 - **バージョンの記載箇所**（`/release` で書き換える）: `package.json`、`package-lock.json`、`src-tauri/Cargo.toml`・`Cargo.lock`、`src-tauri/tauri.conf.json`。Android の versionName・versionCode は `tauri.conf.json` の `version` から決まる（例: `0.1.0` → versionCode 1000）ため、Google Play に上げ直すたびに上げる。
 
