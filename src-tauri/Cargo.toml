@@ -1,6 +1,6 @@
 [package]
 name = "tax-simulator"
-version = "0.1.0"
+version = "0.2.0"
 description = "所得税・住民税シミュレーター"
 authors = ["masterlink"]
 edition = "2021"
