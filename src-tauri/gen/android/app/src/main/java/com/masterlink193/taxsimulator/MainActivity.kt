@@ -1,4 +1,4 @@
-package io.github.masterlink.taxsimulator
+package com.masterlink193.taxsimulator
 
 import android.content.res.Configuration
 import android.os.Bundle

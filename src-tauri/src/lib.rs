@@ -15,6 +15,9 @@ const SCENARIO_EXTENSIONS: &[&str] = &["json"];
 const SCENARIO_DEFAULT_FILE_NAME: &str = "tax-scenario.json";
 /// 自動保存する下書きのファイル名（アプリのデータフォルダに置く）
 const DRAFT_FILE_NAME: &str = "draft.json";
+/// 以前の識別子（`tauri.conf.json` の `identifier`）。デスクトップ版のデータフォルダの名前がこれだった。
+/// 識別子を変えると下書きの保存先も変わるため、新しい場所にまだ無ければ古い場所から読む（保存は新しい場所にする）。
+const LEGACY_IDENTIFIER: &str = "io.github.masterlink.taxsimulator";
 
 /// 税額を計算する
 #[tauri::command]
@@ -105,13 +108,24 @@ async fn save_draft(app: AppHandle, input: TaxInput) -> Result<(), String> {
         .map_err(|e| format!("自動保存に失敗しました: {e}"))
 }
 
+/// 識別子を変える前の下書きの場所（データフォルダの隣の、以前の識別子のフォルダ）
+fn legacy_draft_path<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    let dir = app.path().app_data_dir().ok()?;
+    Some(dir.parent()?.join(LEGACY_IDENTIFIER).join(DRAFT_FILE_NAME))
+}
+
 /// 自動保存した下書きを読み込む。まだなければ `None`
 #[tauri::command]
 async fn load_draft(app: AppHandle) -> Result<Option<TaxInput>, String> {
-    let path = draft_path(&app)?;
-    if !path.exists() {
-        return Ok(None);
-    }
+    let current = draft_path(&app)?;
+    let path = if current.exists() {
+        current
+    } else {
+        match legacy_draft_path(&app) {
+            Some(legacy) if legacy.exists() => legacy,
+            _ => return Ok(None),
+        }
+    };
     let text = app.fs().read_to_string(path).map_err(|e| format!("読み込みに失敗しました: {e}"))?;
     serde_json::from_str::<TaxInput>(&text)
         .map(|input| Some(input.normalized()))

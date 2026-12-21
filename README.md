@@ -24,7 +24,7 @@ npm run app:dev
 
 ## Android 版
 
-パッケージ名は `io.github.masterlink.taxsimulator`。Android プロジェクトは `src-tauri/gen/android/` にあります（`tauri android init` で生成し、署名・余白処理などを手で加えているので、再生成しないこと）。
+パッケージ名は `com.masterlink193.taxsimulator`。Android プロジェクトは `src-tauri/gen/android/` にあります（`tauri android init` で生成し、署名・余白処理などを手で加えているので、再生成しないこと）。
 
 ### 必要なもの
 
@@ -77,7 +77,7 @@ AAB は `src-tauri/gen/android/app/build/outputs/bundle/universalRelease/` に�
 
 ## 入力の自動保存
 
-入力内容は、変更のたびにアプリのデータフォルダの `draft.json` に自動で保存し、次の起動時に復元します（Windows では `%APPDATA%\io.github.masterlink.taxsimulator\`、Android ではアプリ専用の領域）。暗号化はしていません。「リセット」を押すと初期値で上書きされます。
+入力内容は、変更のたびにアプリのデータフォルダの `draft.json` に自動で保存し、次の起動時に復元します（Windows では `%APPDATA%\com.masterlink193.taxsimulator\`、Android ではアプリ専用の領域。v0.2.0 以前の `%APPDATA%\io.github.masterlink.taxsimulator\` に保存した入力も読み込みます）。暗号化はしていません。「リセット」を押すと初期値で上書きされます。
 
 ## 反映している主な制度
 

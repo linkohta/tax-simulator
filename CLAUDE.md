@@ -10,7 +10,7 @@
 
 所得税・住民税シミュレーター。令和8年（2026年）分の所得税と、その所得にかかる令和9年度の住民税を試算するアプリ（デスクトップと Android）。税制は2026年10月時点のもの。
 
-- 対象: Windows などのデスクトップと Android（パッケージ名 `io.github.masterlink.taxsimulator`）
+- 対象: Windows などのデスクトップと Android（パッケージ名 `com.masterlink193.taxsimulator`）
 - デフォルトブランチは `master`
 
 ## 技術スタック

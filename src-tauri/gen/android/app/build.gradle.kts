@@ -35,10 +35,10 @@ android {
             }
         }
     }
-    namespace = "io.github.masterlink.taxsimulator"
+    namespace = "com.masterlink193.taxsimulator"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "io.github.masterlink.taxsimulator"
+        applicationId = "com.masterlink193.taxsimulator"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
