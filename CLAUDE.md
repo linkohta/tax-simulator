@@ -159,6 +159,14 @@ src-tauri/gen/android/  Android プロジェクト（手を加えているので
 - ミニマム税（極めて高い所得への負担の適正化措置）は計算せず、警告だけ出す。
 - 雑所得は金額によらず所得税にも含める（給与以外の所得20万円以下の申告不要は、警告で知らせるだけ）。
 
+### Android のリリース（`.claude/rules/android-release.md` との違い）
+
+Android 版のリリースは `.claude/rules/android-release.md` に従う。ただし Tauri のアプリなので、次の 3 点は変えている。
+
+- **`versionCode` は Tauri が `tauri.conf.json` の `version` から計算する**（`MAJOR*1000000 + MINOR*1000 + PATCH`。`0.2.0` → 2000）。ルールの「リリースごとに 1 増やす」ではないが、バージョンを上げれば必ず増える。デスクトップ版と同じ 1 か所でバージョンを管理するため、`versionCode` を別に持たない。
+- **署名は `src-tauri/gen/android/keystore.properties` から行う**（ルールの環境変数 `ANDROID_UPLOAD_*` ではない）。
+- **`.github/workflows/android-release.yml` は置かない**。テンプレートのワークフローはリポジトリ直下の `./gradlew` でビルドする前提で、Node.js・Rust・`tauri android build` が要るこのアプリはビルドできないため。AAB は手元で `npm run tauri android build -- --aab` で作り、Play にアップロードする。
+
 ### リファクタリング
 
 - リファクタリングでは計算結果を1円も変えない。
